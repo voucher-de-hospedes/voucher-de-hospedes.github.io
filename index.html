@@ -64,6 +64,7 @@ input:disabled,select:disabled{background:transparent;color:var(--fg);opacity:1;
 details{margin-bottom:14px;font-size:14px;color:var(--mut)}summary{cursor:pointer;padding:6px 0}
 details .row{margin-top:8px}details button{font:inherit;font-weight:600;background:var(--g);color:var(--gt);border:0;border-radius:10px;padding:0 16px;min-height:46px;cursor:pointer}
 .sug{border:1px solid var(--line);border-radius:10px;margin-top:6px;overflow:hidden;background:var(--card)}.sg{display:flex;border-bottom:1px solid var(--line)}.sg:last-child{border:0}.sg button{font:inherit;background:transparent;color:var(--fg);border:0;text-align:left;padding:10px 12px;cursor:pointer;min-height:46px}.sg button:first-child{flex:1}.sg small{display:block;color:var(--mut);font-size:12px}.sg .x{color:var(--mut);font-size:18px;padding:0 14px}
+.nt{font-size:14px;margin:-6px 0 14px;min-height:0}
 .act{display:grid;gap:8px}#gen{margin-top:14px}#gen input{margin-bottom:10px}
 @media(min-width:600px){.wrap{padding-top:40px}.card{padding:28px}.seg button{min-width:0}}
 </style>
@@ -136,7 +137,10 @@ const STEPS=[
 /* BANCO DE DADOS (Supabase): preencha url e key para ativar links curtos e o registro das fichas. Vazio = links longos, sem banco. */
 const CFG={url:"https://mpnpczyuqkzvaskcqtmw.supabase.co",key:"sb_publishable_6h6CsvNL9Eru6QP84_g3Kw_mh8XRaKO"};
 const api=async(fn,args)=>{const r=await fetch(CFG.url.replace(/\/$/,"")+"/rest/v1/rpc/"+fn,{method:"POST",headers:{"Content-Type":"application/json",apikey:CFG.key},body:JSON.stringify(args)});if(!r.ok)throw new Error(r.status);return r.json()};
-const MSG=l=>"Olá! Confira os dados da sua reserva neste link. Depois clique, no final, em AVANÇAR e preencha sua Ficha de Hóspede!\n\n"+l;
+const ANFITRIAO="Bento Junior";
+const fn=()=>{const w=String(D.pn||"").trim().split(/\s+/)[0]||"";return w?w.charAt(0).toUpperCase()+w.slice(1).toLowerCase():""};
+const nn=()=>{if(!D.checkin||!D.checkout)return 0;const n=Math.round((new Date(D.checkout+"T00:00")-new Date(D.checkin+"T00:00"))/864e5);return n>0?n:0};
+const MSG=l=>fn()+", por favor, confira os dados da sua reserva neste link. Depois clique, no final, em AVANÇAR e preencha sua Ficha de Hóspede!\n\nGrato por escolher a "+(D.pnome||"nossa pousada")+" para ser a sua casa nas montanhas!\n\nContem com a gente para terem uma excelente estadia!\n\n"+ANFITRIAO+"\nSeu anfitrião.\n\n"+l;
 const KEY="fichaHospede";
 let D={comp:[""]},step=0,done=false,showErr=false;
 try{const hs=location.hash.slice(1),hh=hs.replace(/[^0-9a-f]/gi,""),g=hs.length>=8,ky=hs.length>20?hh:hs,s=JSON.parse((g?localStorage:sessionStorage).getItem(KEY)||"null");if(s&&s.D&&(g?s.D.code===ky:!s.D.locked)){D=Object.assign(D,s.D);step=s.step||0;done=!!s.done}}catch(e){}
@@ -219,7 +223,7 @@ function field(f){
  if(f.t==="sec")return`<div class="sec">${f.l}</div>`;
  const dis=(D.locked&&step===0&&!done)||f.lock?" disabled":"";
  const e=showErr?errOf(f):"";
- const rq=f.r?'<span class="rq">obrigatório</span>':'<span class="op">opcional</span>';
+ const rq=step===0?"":f.r?'<span class="rq">obrigatório</span>':'<span class="op">opcional</span>';
  if(f.t==="parc"){return`<div class="f ${e?"er":""}" data-f="parc"><span class="lb">Parcelas do restante${rq}</span>`+D.parcelas.map((p,i)=>`<div class="row"><input data-pv="${i}" inputmode="numeric" value="${esc(p.v)}" placeholder="Valor"${dis}><input data-pd="${i}" type="date" value="${esc(p.d)}"${dis}>${D.locked?"":`<button class="rm" data-prm="${i}" aria-label="Remover parcela ${i+1}">×</button>`}</div>`).join("")+(D.locked?"":`<button class="add" data-padd>+ Adicionar parcela</button>`)+`<div class="em">${e}</div></div>`}
  if(f.t==="comp"){
   return`<div class="f ${e?"er":""}" data-f="comp"><span class="lb">Nome completo de cada acompanhante${rq}</span>`+
@@ -232,7 +236,7 @@ function field(f){
  else{const it=f.t==="date"?"date":f.t==="number"?"number":"text";
   const im=["cpf","cnpj","cep","money"].includes(f.t)?"numeric":"text";
   c=`<input id="i-${f.id}" data-id="${f.id}" data-t="${f.t}" type="${it}" inputmode="${f.t==="number"?"numeric":im}" ${f.t==="number"?'min="1"':""} value="${esc(v)}" placeholder="${f.p||""}" autocomplete="off"${dis}>`}
- return`<div class="f ${e?"er":""}" data-f="${f.id}"><label>${f.l}${rq}</label>${c}${f.id==="pnome"&&!dis?'<div id="sug" class="sug" style="display:none"></div>':""}${f.id==="suite"&&!dis?'<div id="sugs" class="sug" style="display:none"></div>':""}<div class="em">${e}</div></div>`}
+ return`<div class="f ${e?"er":""}" data-f="${f.id}"><label>${f.l}${rq}</label>${c}${f.id==="pnome"&&!dis?'<div id="sug" class="sug" style="display:none"></div>':""}${f.id==="suite"&&!dis?'<div id="sugs" class="sug" style="display:none"></div>':""}<div class="em">${e}</div></div>${f.id==="checkout"?`<div class="f"><label>Número de diárias</label><input id="i-nt" value="${nn()?String(nn()).padStart(2,"0"):""}" placeholder="—" disabled></div>`:""}`}
 function render(){
  const app=document.getElementById("app");
  if(loading){app.innerHTML='<p class="note">Carregando a reserva…</p>';return}
@@ -243,8 +247,8 @@ function render(){
  app.innerHTML=`<div class="steps">${STEPS.map((s,i)=>`<i class="${i<=step?"on":""}"></i>`).join("")}</div>
  <div class="stl"><span>Etapa <b>${step+1}</b> de ${STEPS.length}</span><span>${S.nome}</span></div>
  ${badLink&&!D.locked?'<p class="lk">⚠️ Este link está desatualizado ou incompleto. Peça à pousada que gere um novo link.</p>':""}${!D.locked&&step===0?'<details><summary>Sou hóspede e recebi um link ou código da pousada</summary><div class="row"><input id="code" placeholder="Cole o link ou código"><button data-code>Abrir</button></div></details>':""}<div class="card"><h2>${S.titulo}</h2>${D.locked&&step===0?'<p class="lk">🔒 Dados preenchidos pela pousada. Confira e siga para as próximas etapas.</p>':""}${S.campos.map(field).join("")}
- <div class="nav"><button class="btn" data-back ${step===0?"disabled":""}>Voltar</button><button class="btn p" data-next>${last?"Salvar ficha":"Avançar"}</button></div>${step===0&&!D.locked?'<button class="btn" style="width:100%;margin-top:10px" data-gen>Gerar link para o hóspede</button><div id="gen"></div>':""}</div>
- <p class="note">Campos marcados como obrigatório precisam ser preenchidos para avançar.</p>`}
+ <div class="nav"><button class="btn" data-back ${step===0?"disabled":""}>Voltar</button><button class="btn p" data-next>${last?"Salvar ficha":"Avançar"}</button></div>${step===0&&!D.locked?'<div class="f" style="margin-top:18px"><label>Primeiro nome do hóspede<span class="op">usado na mensagem do link</span></label><input id="i-pn" data-id="pn" data-t="text" value="'+esc(D.pn)+'" autocomplete="off"></div><button class="btn" style="width:100%;margin-top:10px" data-gen>Gerar link para o hóspede</button><div id="gen"></div>':""}</div>
+ ${step>0?'<p class="note">Campos marcados como obrigatório precisam ser preenchidos para avançar.</p>':""}`}
 function summary(){
  const val=(f)=>{if(f.t==="date")return fmtDate(D[f.id]);return D[f.id]};
  return`<div class="ok">✓ Ficha salva</div><p class="note" id="dbmsg" style="text-align:left;margin:-6px 0 14px"></p>`+STEPS.map((S,i)=>{
@@ -266,6 +270,7 @@ app.addEventListener("input",e=>{
  const t=el.dataset.t;
  if(t==="select"){D[id]=el.value;save();return}
  const v=mask(t,el.value);if(el.value!==v)el.value=v;if(id==="checkin"&&(!D.dresto||D.dresto===D.checkin)){D.dresto=v;const x=document.getElementById("i-dresto");if(x)x.value=v}D[id]=v;
+ if(id==="checkin"||id==="checkout"){const x=document.getElementById("i-nt");if(x)x.value=nn()?String(nn()).padStart(2,"0"):""}
  if(id==="total"||id==="vsinal"){
   const r=Math.max(0,money(D.total)-(D.sinal==="Sim"?money(D.vsinal):0));
   D.vresto=mask("money",String(Math.round(r*100)));const x=document.getElementById("i-vresto");if(x)x.value=D.vresto}
@@ -281,6 +286,7 @@ app.addEventListener("click",async e=>{
  if(d.pick){const p=pList().find(x=>x.n===d.pick);if(p){D.pnome=p.n;D.pend=p.e;save();render()}return}
  if(d.pdel){pSet(pList().filter(p=>p.n!==d.pdel));const i=document.getElementById("i-pnome");pSug(i?i.value:"");return}
  if(d.gen!==undefined){if(stepErrors(0).length){showErr=true;step=0;render();const f=app.querySelector(".er");if(f)f.scrollIntoView({block:"center"});return}
+  if(!fn()){const g0=document.getElementById("gen");g0.innerHTML='<p class="note">Digite o primeiro nome do hóspede para montar a mensagem.</p>';const p0=document.getElementById("i-pn");if(p0)p0.focus();return}
   pSave();sSave();let c,l;const base=location.href.split("#")[0];
   if(CFG.url){const g=document.getElementById("gen");g.innerHTML='<p class="note">Gerando link…</p>';try{c=await api("criar_reserva",{p_dados:p1()});l=base+"#"+c}catch(x){g.innerHTML='<p class="note">Não foi possível gerar o link agora. Verifique a conexão e tente de novo.</p>';return}}else{c=enc();l=base+"#"+c}
   document.getElementById("gen").innerHTML='<p class="note">Envie este link ao hóspede. Se os dados não aparecerem ao abrir, peça que ele use o código na opção "Sou hóspede".</p><input readonly id="gl" value="'+l+'"><div class="nav"><button class="btn" data-copy="'+l+'" data-msg="1">Copiar mensagem e link</button><button class="btn" data-copy="'+c+'">Copiar código</button></div><button class="btn p" style="width:100%;margin-top:10px" data-wa="'+l+'">Enviar link por WhatsApp</button>';return}
