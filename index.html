@@ -140,7 +140,7 @@ const api=async(fn,args)=>{const r=await fetch(CFG.url.replace(/\/$/,"")+"/rest/
 const ANFITRIAO="Bento Junior";
 const fn=()=>{const w=String(D.pn||"").trim().split(/\s+/)[0]||"";return w?w.charAt(0).toUpperCase()+w.slice(1).toLowerCase():""};
 const nn=()=>{if(!D.checkin||!D.checkout)return 0;const n=Math.round((new Date(D.checkout+"T00:00")-new Date(D.checkin+"T00:00"))/864e5);return n>0?n:0};
-const MSG=l=>fn()+", por favor, confira os dados da sua reserva neste link. Depois clique, no final, em AVANÇAR e preencha sua Ficha de Hóspede!\n\nGrato por escolher a "+(D.pnome||"nossa pousada")+" para ser a sua casa nas montanhas!\n\nContem com a gente para terem uma excelente estadia!\n\n"+ANFITRIAO+"\nSeu anfitrião.\n\n"+l;
+const MSG=l=>fn()+", por favor, confira os dados da sua reserva neste link. Depois clique, no final, em AVANÇAR e preencha sua Ficha de Hóspede!\n\nGrato por escolher a "+(String(D.pnome||"").trim()||"nossa pousada")+" para ser a sua casa nas montanhas!\n\nContem com a gente para terem uma excelente estadia!\n\n"+ANFITRIAO+"\nSeu anfitrião.\n\n"+l;
 const KEY="fichaHospede";
 let D={comp:[""]},step=0,done=false,showErr=false;
 try{const hs=location.hash.slice(1),hh=hs.replace(/[^0-9a-f]/gi,""),g=hs.length>=8,ky=hs.length>20?hh:hs,s=JSON.parse((g?localStorage:sessionStorage).getItem(KEY)||"null");if(s&&s.D&&(g?s.D.code===ky:!s.D.locked)){D=Object.assign(D,s.D);step=s.step||0;done=!!s.done}}catch(e){}
@@ -167,9 +167,9 @@ function sSave(){const n=(D.suite||"").trim();if(!n)return;sSet([n].concat(sList
 function sSug(q){const el=document.getElementById("sugs");if(!el)return;const l=sList().filter(x=>!q||nz(x).includes(nz(q))).slice(0,6);el.innerHTML=l.map(n=>`<div class="sg"><button type="button" data-spick="${esc(n)}">${esc(n)}</button><button type="button" class="x" data-sdel="${esc(n)}" aria-label="Remover ${esc(n)} da lista">×</button></div>`).join("");el.style.display=l.length?"block":"none"}
 const msg=t=>{const m=document.getElementById("sendmsg");if(m)m.textContent=t};
 function report(wa){
- const B=x=>wa?"*"+x+"*":x,R=v=>String(v||"-").replace("R$ ","R$"),dt=fmtDate,L=[],pad=n=>String(n).padStart(2,"0");
- const add=(k,v,b)=>L.push(k+": "+(b?B(v||"-"):(v||"-")));
- L.push(B("VOUCHER DA SUA RESERVA"),"POUSADA: "+(D.pnome||"-"));
+ const cl=x=>String(x??"").replace(/\s+/g," ").trim(),B=x=>wa?"*"+cl(x)+"*":cl(x),R=v=>String(v||"-").replace("R$ ","R$"),dt=fmtDate,L=[],pad=n=>String(n).padStart(2,"0");
+ const add=(k,v,b)=>{const t=cl(v)||"-";L.push(k+": "+(b?B(t):t))};
+ L.push(B("VOUCHER DA SUA RESERVA"),"POUSADA: "+(cl(D.pnome)||"-"));
  String(D.pend||"").split("\n").map(x=>x.trim()).filter(Boolean).forEach(x=>L.push(x));
  L.push("",B("HÓSPEDES E ACOMPANHANTES"));
  add("Responsável pela reserva",D.resp);add("Nº de hóspedes",pad(+D.qtd||1));
@@ -241,6 +241,7 @@ function render(){
  const app=document.getElementById("app");
  if(loading){app.innerHTML='<p class="note">Carregando a reserva…</p>';return}
  D.parcelas=Array.isArray(D.parcelas)?D.parcelas:[];
+ if(D.resp&&!D.nomepf)D.nomepf=D.resp;
  const n=+D.qtd||0;if(n){D.unico=n<=1?"Sim":"Não";if(n>1)while(D.comp.length<n-1)D.comp.push("")}
  if(done){app.innerHTML=summary();window.scrollTo(0,0);return}
  const S=STEPS[step],last=step===STEPS.length-1;
@@ -269,7 +270,7 @@ app.addEventListener("input",e=>{
  if(id==="suite")sSug(el.value);
  const t=el.dataset.t;
  if(t==="select"){D[id]=el.value;save();return}
- const v=mask(t,el.value);if(el.value!==v)el.value=v;if(id==="checkin"&&(!D.dresto||D.dresto===D.checkin)){D.dresto=v;const x=document.getElementById("i-dresto");if(x)x.value=v}D[id]=v;
+ const v=mask(t,el.value);if(el.value!==v)el.value=v;if(id==="checkin"&&(!D.dresto||D.dresto===D.checkin)){D.dresto=v;const x=document.getElementById("i-dresto");if(x)x.value=v}if(id==="resp"&&(!D.nomepf||D.nomepf===D.resp))D.nomepf=v;D[id]=v;
  if(id==="checkin"||id==="checkout"){const x=document.getElementById("i-nt");if(x)x.value=nn()?String(nn()).padStart(2,"0"):""}
  if(id==="total"||id==="vsinal"){
   const r=Math.max(0,money(D.total)-(D.sinal==="Sim"?money(D.vsinal):0));
