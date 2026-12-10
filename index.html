@@ -65,6 +65,7 @@ details{margin-bottom:14px;font-size:14px;color:var(--mut)}summary{cursor:pointe
 details .row{margin-top:8px}details button{font:inherit;font-weight:600;background:var(--g);color:var(--gt);border:0;border-radius:10px;padding:0 16px;min-height:46px;cursor:pointer}
 .sug{border:1px solid var(--line);border-radius:10px;margin-top:6px;overflow:hidden;background:var(--card)}.sg{display:flex;border-bottom:1px solid var(--line)}.sg:last-child{border:0}.sg button{font:inherit;background:transparent;color:var(--fg);border:0;text-align:left;padding:10px 12px;cursor:pointer;min-height:46px}.sg button:first-child{flex:1}.sg small{display:block;color:var(--mut);font-size:12px}.sg .x{color:var(--mut);font-size:18px;padding:0 14px}
 .nt{font-size:14px;margin:-6px 0 14px;min-height:0}
+.lnk{font:inherit;font-size:14px;background:none;border:0;color:var(--fg);text-decoration:underline;cursor:pointer;padding:6px 0}
 .act{display:grid;gap:8px}#gen{margin-top:14px}#gen input{margin-bottom:10px}
 @media(min-width:600px){.wrap{padding-top:40px}.card{padding:28px}.seg button{min-width:0}}
 </style>
@@ -165,6 +166,27 @@ const sList=()=>{try{const l=JSON.parse(localStorage.getItem(SK)||"[]");return A
 const sSet=l=>{try{localStorage.setItem(SK,JSON.stringify(l))}catch(e){}};
 function sSave(){const n=(D.suite||"").trim();if(!n)return;sSet([n].concat(sList().filter(x=>nz(x)!==nz(n))).slice(0,100))}
 function sSug(q){const el=document.getElementById("sugs");if(!el)return;const l=sList().filter(x=>!q||nz(x).includes(nz(q))).slice(0,6);el.innerHTML=l.map(n=>`<div class="sg"><button type="button" data-spick="${esc(n)}">${esc(n)}</button><button type="button" class="x" data-sdel="${esc(n)}" aria-label="Remover ${esc(n)} da lista">×</button></div>`).join("");el.style.display=l.length?"block":"none"}
+const COLS=["SUÍTE","CAD","CLIENTE","VEND.","ENTRADA","SAIDA OUT","QUANT.","PAX","VALOR TOTAL","DATA SINAL","TOTAL SINAL","DATA RESTANTE","RESTANTE","CPF DO TITULAR","QUEM PAGOU"];
+let view="",lastRow="";
+function parseVoucher(raw){
+ const t=String(raw||"").replace(/\*/g,"");
+ const g=re=>{const m=t.match(re);return m?m[1].replace(/\s+/g," ").trim():""};
+ const up=x=>String(x).toUpperCase();
+ const mny=v=>{let d=String(v).replace(/[^\d,]/g,"");if(!d)return"";if(!d.includes(","))d+=",00";return"R$ "+d.replace(/(\d)(?=(\d{3})+,)/g,"$1.")};
+ const cad=t.match(/CAD:\s*([A-Za-z0-9]+)\s+VIA:\s*([A-Za-z0-9]+)/i)||[];
+ const pj=g(/^\s*Raz[aã]o social:\s*(.+)$/im);
+ const cliente=pj||g(/^\s*Nome completo:\s*(.+)$/im);
+ const doc=(pj?g(/^\s*CNPJ:\s*(.+)$/im):g(/^\s*CPF:\s*(.+)$/im)).replace(/\D/g,"");
+ const ent=g(/^\s*Check-in:\s*(.+)$/im),sai=g(/^\s*Check-out:\s*(.+)$/im);
+ const dd=x=>{const m=x.match(/(\d{2})\/(\d{2})\/(\d{4})/);return m?Date.UTC(+m[3],m[2]-1,+m[1]):NaN};
+ const q=Math.round((dd(sai)-dd(ent))/864e5);
+ const sn=g(/^\s*Sinal de:\s*(.+)$/im);
+ return[up(g(/^\s*Su[ií]te:\s*(.+)$/im)),up(cad[1]||""),up(cliente),up(cad[2]||""),ent,sai,q>0?String(q):"",String(parseInt(g(/^\s*N.{1,2}\s*de\s*h[oó]spedes:\s*(.+)$/im),10)||""),mny(g(/^\s*Valor total:\s*(.+)$/im)),sn?g(/^\s*Data do sinal:\s*(.+)$/im):"R$ 0,00",sn?mny(sn):"R$ 0,00",g(/^\s*A pagar em:\s*(.+)$/im),mny(g(/^\s*Restante a pagar:\s*(.+)$/im)),doc,up(g(/^\s*Quem pagou:\s*(.+)$/im))]}
+function linhaHTML(){return`<p style="margin:0 0 10px"><button class="lnk" data-view="">← Voltar à ficha</button></p><div class="card"><h2>Linha para a planilha</h2><div class="f"><label>Cole aqui o voucher</label><textarea id="vtxt" rows="8" placeholder="Cole o voucher recebido no WhatsApp"></textarea></div><div class="nav"><button class="btn p" data-mk>Gerar linha</button></div><div id="lout" style="margin-top:16px"></div></div>`}
+function gerarLinha(){const tx=document.getElementById("vtxt"),out=document.getElementById("lout");if(!tx||!out)return;if(!tx.value.trim()){out.innerHTML='<p class="note">Cole o voucher primeiro.</p>';return}
+ const row=parseVoucher(tx.value);lastRow=row.join("\t");const miss=COLS.filter((c,i)=>!row[i]);
+ out.innerHTML=(miss.length?`<p class="lk">⚠️ Não encontrei no voucher: ${miss.join(", ")}. Confira o texto colado.</p>`:"")+`<div class="sm"><dl>${COLS.map((c,i)=>`<div><dt>${c}</dt><dd>${esc(row[i])||"—"}</dd></div>`).join("")}</dl></div><button class="btn p" style="width:100%" data-cprow>Copiar linha</button><p class="note" id="cpmsg">Depois, cole na primeira célula da linha da planilha (coluna SUÍTE).</p>`}
+async function copiarLinha(){const m=document.getElementById("cpmsg");try{await navigator.clipboard.writeText(lastRow);if(m)m.textContent="✓ Linha copiada. Cole na célula SUÍTE da planilha."}catch(e){const t=document.createElement("textarea");t.value=lastRow;document.body.appendChild(t);t.select();try{document.execCommand("copy");if(m)m.textContent="✓ Linha copiada. Cole na célula SUÍTE da planilha."}catch(x){if(m)m.textContent="Não foi possível copiar automaticamente."}t.remove()}}
 const msg=t=>{const m=document.getElementById("sendmsg");if(m)m.textContent=t};
 function report(wa){
  const cl=x=>String(x??"").replace(/\s+/g," ").trim(),B=x=>wa?"*"+cl(x)+"*":cl(x),R=v=>String(v||"-").replace("R$ ","R$"),dt=fmtDate,L=[],pad=n=>String(n).padStart(2,"0");
@@ -240,12 +262,13 @@ function field(f){
 function render(){
  const app=document.getElementById("app");
  if(loading){app.innerHTML='<p class="note">Carregando a reserva…</p>';return}
+ if(view==="linha"){app.innerHTML=linhaHTML();return}
  D.parcelas=Array.isArray(D.parcelas)?D.parcelas:[];
  if(D.resp&&!D.nomepf)D.nomepf=D.resp;
  const n=+D.qtd||0;if(n){D.unico=n<=1?"Sim":"Não";if(n>1)while(D.comp.length<n-1)D.comp.push("")}
  if(done){app.innerHTML=summary();window.scrollTo(0,0);return}
  const S=STEPS[step],last=step===STEPS.length-1;
- app.innerHTML=`<div class="steps">${STEPS.map((s,i)=>`<i class="${i<=step?"on":""}"></i>`).join("")}</div>
+ app.innerHTML=`${!D.locked&&step===0?'<p style="text-align:right;margin:0 0 10px"><button class="lnk" data-view="linha">📋 Gerar linha para a planilha</button></p>':""}<div class="steps">${STEPS.map((s,i)=>`<i class="${i<=step?"on":""}"></i>`).join("")}</div>
  <div class="stl"><span>Etapa <b>${step+1}</b> de ${STEPS.length}</span><span>${S.nome}</span></div>
  ${badLink&&!D.locked?'<p class="lk">⚠️ Este link está desatualizado ou incompleto. Peça à pousada que gere um novo link.</p>':""}${!D.locked&&step===0?'<details><summary>Sou hóspede e recebi um link ou código da pousada</summary><div class="row"><input id="code" placeholder="Cole o link ou código"><button data-code>Abrir</button></div></details>':""}<div class="card"><h2>${S.titulo}</h2>${D.locked&&step===0?'<p class="lk">🔒 Dados preenchidos pela pousada. Confira e siga para as próximas etapas.</p>':""}${S.campos.map(field).join("")}
  <div class="nav"><button class="btn" data-back ${step===0?"disabled":""}>Voltar</button><button class="btn p" data-next>${last?"Salvar ficha":"Avançar"}</button></div>${step===0&&!D.locked?'<div class="f" style="margin-top:18px"><label>Primeiro nome do hóspede<span class="op">usado na mensagem do link</span></label><input id="i-pn" data-id="pn" data-t="text" value="'+esc(D.pn)+'" autocomplete="off"></div><button class="btn" style="width:100%;margin-top:10px" data-gen>Gerar link para o hóspede</button><div id="gen"></div>':""}</div>
@@ -282,6 +305,9 @@ app.addEventListener("mousedown",e=>{if(e.target.closest("#sug,#sugs"))e.prevent
 app.addEventListener("click",async e=>{
  const b=e.target.closest("button");if(!b)return;
  const d=b.dataset;
+ if(d.view!==undefined){view=d.view;render();window.scrollTo(0,0);return}
+ if(d.mk!==undefined){gerarLinha();return}
+ if(d.cprow!==undefined){await copiarLinha();return}
  if(d.spick){D.suite=d.spick;save();render();return}
  if(d.sdel){sSet(sList().filter(x=>x!==d.sdel));const i=document.getElementById("i-suite");sSug(i?i.value:"");return}
  if(d.pick){const p=pList().find(x=>x.n===d.pick);if(p){D.pnome=p.n;D.pend=p.e;save();render()}return}
