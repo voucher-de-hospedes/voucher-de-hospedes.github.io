@@ -76,7 +76,6 @@ details .row{margin-top:8px}details button{font:inherit;font-weight:600;backgrou
   <p class="sub">Preencha em poucos minutos. Seus dados ficam guardados enquanto você preenche.</p>
   <div id="app"></div>
 </div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 const UF=["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 const YN=["Sim","Não"];
@@ -157,13 +156,14 @@ const p1=()=>{const o={};P1.forEach(k=>o[k]=D[k]??"");return o};
 async function registrar(){const el=document.getElementById("dbmsg");if(!CFG.url||!D.rid)return;const o=Object.assign({},D);delete o.locked;delete o.code;delete o.rid;try{await api("salvar_ficha",{p_id:D.rid,p_dados:o});if(el)el.textContent="✓ Ficha registrada na pousada."}catch(e){if(el)el.textContent="Não foi possível registrar agora. Use os botões abaixo para enviar a ficha."}}
 const PK="pousadasSalvas";
 const pList=()=>{try{const l=JSON.parse(localStorage.getItem(PK)||"[]");return Array.isArray(l)?l:[]}catch(e){return[]}};
-const pSet=l=>{try{localStorage.setItem(PK,JSON.stringify(l))}catch(e){}};
+const lsw=(k,l)=>{try{localStorage.setItem(k,JSON.stringify(l))}catch(e){}};
+const pSet=l=>{lsw(PK,l);if(CFG.url)api("salvar_lista",{p_chave:"pousadas",p_valor:l}).catch(()=>{})};
 const nz=x=>String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 function pSave(){const n=(D.pnome||"").trim(),e=(D.pend||"").trim();if(!n||!e)return;pSet([{n,e}].concat(pList().filter(p=>nz(p.n)!==nz(n))).slice(0,50))}
 function pSug(q){const el=document.getElementById("sug");if(!el)return;const l=pList().filter(p=>!q||nz(p.n).includes(nz(q))).slice(0,5);el.innerHTML=l.map(p=>`<div class="sg"><button type="button" data-pick="${esc(p.n)}">${esc(p.n)}<small>${esc(String(p.e).split("\n")[0])}</small></button><button type="button" class="x" data-pdel="${esc(p.n)}" aria-label="Remover ${esc(p.n)} da lista">×</button></div>`).join("");el.style.display=l.length?"block":"none"}
 const SK="suitesSalvas";
 const sList=()=>{try{const l=JSON.parse(localStorage.getItem(SK)||"[]");return Array.isArray(l)?l:[]}catch(e){return[]}};
-const sSet=l=>{try{localStorage.setItem(SK,JSON.stringify(l))}catch(e){}};
+const sSet=l=>{lsw(SK,l);if(CFG.url)api("salvar_lista",{p_chave:"suites",p_valor:l}).catch(()=>{})};
 function sSave(){const n=(D.suite||"").trim();if(!n)return;sSet([n].concat(sList().filter(x=>nz(x)!==nz(n))).slice(0,100))}
 function sSug(q){const el=document.getElementById("sugs");if(!el)return;const l=sList().filter(x=>!q||nz(x).includes(nz(q))).slice(0,6);el.innerHTML=l.map(n=>`<div class="sg"><button type="button" data-spick="${esc(n)}">${esc(n)}</button><button type="button" class="x" data-sdel="${esc(n)}" aria-label="Remover ${esc(n)} da lista">×</button></div>`).join("");el.style.display=l.length?"block":"none"}
 const COLS=["SUÍTE","CAD","CLIENTE","VEND.","ENTRADA","SAIDA OUT","QUANT.","PAX","VALOR TOTAL","DATA SINAL","TOTAL SINAL","DATA RESTANTE","RESTANTE","CPF DO TITULAR","QUEM PAGOU"];
@@ -187,6 +187,18 @@ function gerarLinha(){const tx=document.getElementById("vtxt"),out=document.getE
  const row=parseVoucher(tx.value);lastRow=row.join("\t");const miss=COLS.filter((c,i)=>!row[i]);
  out.innerHTML=(miss.length?`<p class="lk">⚠️ Não encontrei no voucher: ${miss.join(", ")}. Confira o texto colado.</p>`:"")+`<div class="sm"><dl>${COLS.map((c,i)=>`<div><dt>${c}</dt><dd>${esc(row[i])||"—"}</dd></div>`).join("")}</dl></div><button class="btn p" style="width:100%" data-cprow>Copiar linha</button><p class="note" id="cpmsg">Depois, cole na primeira célula da linha da planilha (coluna SUÍTE).</p>`}
 async function copiarLinha(){const m=document.getElementById("cpmsg");try{await navigator.clipboard.writeText(lastRow);if(m)m.textContent="✓ Linha copiada. Cole na célula SUÍTE da planilha."}catch(e){const t=document.createElement("textarea");t.value=lastRow;document.body.appendChild(t);t.select();try{document.execCommand("copy");if(m)m.textContent="✓ Linha copiada. Cole na célula SUÍTE da planilha."}catch(x){if(m)m.textContent="Não foi possível copiar automaticamente."}t.remove()}}
+let lastGen=null;
+async function carregarCadastros(){
+ if(!CFG.url)return;
+ try{
+  const o=await api("ler_cadastros",{});
+  const dp=Array.isArray(o.pousadas)?o.pousadas:[],mp=dp.concat(pList().filter(x=>!dp.some(y=>nz(y.n)===nz(x.n))));
+  lsw(PK,mp);if(mp.length!==dp.length)api("salvar_lista",{p_chave:"pousadas",p_valor:mp}).catch(()=>{});
+  const ds=Array.isArray(o.suites)?o.suites:[],ms=ds.concat(sList().filter(x=>!ds.some(y=>nz(y)===nz(x))));
+  lsw(SK,ms);if(ms.length!==ds.length)api("salvar_lista",{p_chave:"suites",p_valor:ms}).catch(()=>{});
+  if(!D.locked&&!done&&!D.cad&&o.proximo_cad){D.cad="B"+o.proximo_cad;save();const x=document.getElementById("i-cad");if(x)x.value=D.cad}
+ }catch(e){}
+}
 const msg=t=>{const m=document.getElementById("sendmsg");if(m)m.textContent=t};
 function report(wa){
  const cl=x=>String(x??"").replace(/\s+/g," ").trim(),B=x=>wa?"*"+cl(x)+"*":cl(x),R=v=>String(v||"-").replace("R$ ","R$"),dt=fmtDate,L=[],pad=n=>String(n).padStart(2,"0");
@@ -212,7 +224,6 @@ function report(wa){
  if(D.transp==="Outro")add("Qual meio de transporte?",D.outro);
  L.push("","CAD: "+B(D.cad||"-")+" VIA: "+B(D.via||"-"));
  return L.join("\n")}
-function pdf(){const J=window.jspdf&&window.jspdf.jsPDF;if(!J)return null;const d=new J({unit:"mm",format:"a4"});let y=18;report().split("\n").forEach((l,i)=>{if(y>280){d.addPage();y=18}if(i===0){d.setFontSize(16);d.setFont("helvetica","bold");d.text(l,15,y);y+=10;d.setFontSize(10);d.setFont("helvetica","normal");return}if(!l){y+=3;return}if(l===l.toUpperCase()&&!l.includes(":")){d.setFont("helvetica","bold");d.text(l,15,y);d.setFont("helvetica","normal");y+=6;return}d.splitTextToSize(l,180).forEach(s=>{d.text(s,15,y);y+=5.5})});return d}
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const dig=v=>String(v||"").replace(/\D/g,"");
 const money=v=>+dig(v)/100;
@@ -281,7 +292,7 @@ function summary(){
    `<div><dt>${f.l}</dt><dd>${esc(val(f))||"—"}</dd></div>`).join("");
   
   return`<div class="sm"><h3>${S.titulo}<button data-edit="${i}">Editar</button></h3><dl>${rows}</dl></div>`}).join("")+
-  `<div class="sm"><h3>Enviar para a pousada</h3><div class="act"><button class="btn p" data-send="wa">Enviar por WhatsApp</button><button class="btn" data-send="mail">Enviar por e-mail</button><button class="btn" data-send="share">Compartilhar PDF</button><button class="btn" data-send="pdf">Baixar PDF</button></div><p class="note" id="sendmsg">WhatsApp e e-mail abrem já preenchidos com a ficha; é só tocar em enviar. Para anexar o PDF, baixe ou compartilhe.</p></div><div class="nav"><button class="btn" data-new>Nova ficha</button></div>`}
+  `<div class="sm"><h3>Enviar para a pousada</h3><div class="act"><button class="btn p" data-send="wa">Enviar por WhatsApp</button></div><p class="note" id="sendmsg">O WhatsApp abre já com a ficha escrita. É só tocar em enviar.</p></div><div class="nav"><button class="btn" data-new>Nova ficha</button></div>`}
 const app=document.getElementById("app");
 app.addEventListener("input",e=>{
  const el=e.target;
@@ -315,19 +326,12 @@ app.addEventListener("click",async e=>{
  if(d.gen!==undefined){if(stepErrors(0).length){showErr=true;step=0;render();const f=app.querySelector(".er");if(f)f.scrollIntoView({block:"center"});return}
   if(!fn()){const g0=document.getElementById("gen");g0.innerHTML='<p class="note">Digite o primeiro nome do hóspede para montar a mensagem.</p>';const p0=document.getElementById("i-pn");if(p0)p0.focus();return}
   pSave();sSave();let c,l;const base=location.href.split("#")[0];
-  if(CFG.url){const g=document.getElementById("gen");g.innerHTML='<p class="note">Gerando link…</p>';try{c=await api("criar_reserva",{p_dados:p1()});l=base+"#"+c}catch(x){g.innerHTML='<p class="note">Não foi possível gerar o link agora. Verifique a conexão e tente de novo.</p>';return}}else{c=enc();l=base+"#"+c}
+  if(CFG.url){const g=document.getElementById("gen");g.innerHTML='<p class="note">Gerando link…</p>';try{const sg=JSON.stringify(p1());if(lastGen&&lastGen.sg===sg){c=lastGen.c}else{c=await api("criar_reserva",{p_dados:p1()});lastGen={sg,c}}l=base+"#"+c}catch(x){g.innerHTML='<p class="note">Não foi possível gerar o link agora. Verifique a conexão e tente de novo.</p>';return}}else{c=enc();l=base+"#"+c}
   document.getElementById("gen").innerHTML='<p class="note">Envie este link ao hóspede. Se os dados não aparecerem ao abrir, peça que ele use o código na opção "Sou hóspede".</p><input readonly id="gl" value="'+l+'"><div class="nav"><button class="btn" data-copy="'+l+'" data-msg="1">Copiar mensagem e link</button><button class="btn" data-copy="'+c+'">Copiar código</button></div><button class="btn p" style="width:100%;margin-top:10px" data-wa="'+l+'">Enviar link por WhatsApp</button>';return}
  if(d.copy){try{await navigator.clipboard.writeText(d.msg?MSG(d.copy):d.copy);b.textContent="Copiado ✓"}catch(x){const i=document.getElementById("gl");if(i)i.select();b.textContent="Selecione e copie"}return}
  if(d.wa){window.open("https://wa.me/?text="+encodeURIComponent(MSG(d.wa)),"_blank");return}
  if(d.code!==undefined){const i=document.getElementById("code"),c=i.value.trim().split("#").pop();if(applyCode(c)){save();render()}else{i.value="";i.placeholder="Código inválido"}return}
- if(d.send){const t=report(d.send==="wa");
-  if(d.send==="wa"){window.open("https://wa.me/5512997504252?text="+encodeURIComponent(t),"_blank");return}
-  if(d.send==="mail"){window.open("mailto:casadaurora2017@gmail.com?subject="+encodeURIComponent("Ficha de hóspede - "+(D.resp||""))+"&body="+encodeURIComponent(t),"_blank");return}
-  const p=pdf();if(!p){msg("Não foi possível gerar o PDF agora. Verifique a conexão e tente de novo.");return}
-  const buf=p.output("arraybuffer"),name="ficha-hospede.pdf";
-  if(d.send==="share"){try{const f=new File([buf],name,{type:"application/pdf"});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:"Ficha de hóspede"});return}}catch(x){if(x.name==="AbortError")return}}
-  try{const u=URL.createObjectURL(new Blob([buf],{type:"application/pdf"})),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);msg("PDF gerado.")}catch(x){msg("Não foi possível baixar o PDF.")}
-  return}
+ if(d.send){window.open("https://wa.me/5512997504252?text="+encodeURIComponent(report(true)),"_blank");return}
  if(d.id){D[d.id]=d.v;if(d.id==="parcelar"&&d.v==="Sim"&&!D.parcelas.length)D.parcelas.push({v:"",d:""});
     if(d.id==="sinal"||d.id==="tipo"||d.id==="transp"||d.id==="unico"){
    if(d.id==="sinal"){const r=Math.max(0,money(D.total)-(d.v==="Sim"?money(D.vsinal):0));D.vresto=mask("money",String(Math.round(r*100)))}
@@ -348,6 +352,7 @@ app.addEventListener("click",async e=>{
  if(d.new!==undefined){D={comp:[""]};step=0;done=false;showErr=false;try{localStorage.removeItem(KEY);sessionStorage.removeItem(KEY);history.replaceState(null,"",location.pathname+location.search)}catch(e){}save();render()}
 });
 render();
+if(!D.locked&&!RID&&location.hash.length<=20)carregarCadastros();
 </script>
 </body>
 </html>
